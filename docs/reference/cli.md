@@ -29,6 +29,8 @@ The URL can be a site root or a specific page. When pointing to a site root, `af
 
 ## Options
 
+Flags that take a number (`<n>`, `<ms>`, `<bytes>`, `<pct>`) accept whole numbers only. A value with a unit or a decimal, such as `500ms` or `2.5`, is rejected with an error that names the flag, and no checks run.
+
 ### Output
 
 | Flag                    | Default | Description                                                                                                                                      |
@@ -302,12 +304,14 @@ afdocs check https://example.com --parity-exclusions ".human-only-content,[data-
 
 ## Exit codes
 
-| Code | Meaning                     |
-| ---- | --------------------------- |
-| `0`  | All checks passed or warned |
-| `1`  | One or more checks failed   |
+| Code | Meaning                                                         |
+| ---- | --------------------------------------------------------------- |
+| `0`  | All checks passed or warned                                     |
+| `1`  | One or more checks failed, or the run could not start or finish |
 
-This makes AFDocs usable in CI pipelines and shell scripts. A warning does not cause a non-zero exit. See [CI Integration](/ci-integration) for full setup.
+This makes AFDocs usable in CI pipelines and shell scripts. A warning does not cause a non-zero exit.
+
+Exit code `1` also covers problems with the run itself: an invalid flag or config value, a missing URL, or a config file that cannot be read. In those cases AFDocs prints a line starting with `Error:` to stderr and produces no report, which is how a script can tell a broken invocation from failing docs. See [CI Integration](/ci-integration) for full setup.
 
 ## Global flags
 

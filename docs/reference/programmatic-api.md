@@ -87,6 +87,8 @@ const report = await runChecks('https://docs.example.com', {
   maxLinksToTest: 20,
   maxConcurrency: 5,
   requestDelay: 100,
+  // How long one request may go without a response or new data, in milliseconds
+  requestTimeout: 15000,
   thresholds: {
     pass: 50000,
     fail: 100000,
@@ -230,6 +232,22 @@ import { VALID_SAMPLING_STRATEGIES } from 'afdocs';
 console.log(VALID_SAMPLING_STRATEGIES);
 // ['random', 'deterministic', 'curated', 'none']
 ```
+
+## Versions
+
+Three constants identify what produced a result, for code that stores reports or compares them over time:
+
+```ts
+import { AFDOCS_VERSION, SPEC_VERSION, SCORING_VERSION } from 'afdocs';
+
+console.log(AFDOCS_VERSION); // the installed AFDocs package version
+console.log(SPEC_VERSION); // 'v0.6.0'
+console.log(SCORING_VERSION); // '0.2.0'
+```
+
+- `AFDOCS_VERSION` is the version of the AFDocs package. Every report records it as `afdocsVersion`.
+- `SPEC_VERSION` is the version of the [Agent-Friendly Documentation Spec](https://agentdocsspec.com/spec/web/) the checks implement. Every report records it as `specVersion`.
+- `SCORING_VERSION` is the version of the [scoring method](/agent-score-calculation). Every score records it as `scoringVersion`. Scores from different scoring versions are not comparable.
 
 ## Types
 
