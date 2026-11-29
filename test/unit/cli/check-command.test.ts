@@ -1202,59 +1202,90 @@ describe('check command config integration', () => {
     stdoutSpy.mockRestore();
   });
 
-  it.each(['0', '1.5', '10s', ''])('rejects --request-timeout "%s"', async (value) => {
-    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const { run } = await import('../../../src/cli/index.js');
+  // Every numeric flag, with the runner option it sets.
+  const NUMERIC_FLAGS: [string, string][] = [
+    ['--max-concurrency', 'maxConcurrency'],
+    ['--request-delay', 'requestDelay'],
+    ['--request-timeout', 'requestTimeout'],
+    ['--max-links', 'maxLinksToTest'],
+    ['--pass-threshold', 'thresholds.pass'],
+    ['--fail-threshold', 'thresholds.fail'],
+    ['--transfer-pass-threshold', 'transferThresholds.pass'],
+    ['--transfer-fail-threshold', 'transferThresholds.fail'],
+    ['--coverage-pass-threshold', 'coveragePassThreshold'],
+    ['--coverage-warn-threshold', 'coverageWarnThreshold'],
+    ['--parity-pass-threshold', 'parityPassThreshold'],
+    ['--parity-warn-threshold', 'parityWarnThreshold'],
+    ['--bulk-table-rows', 'bulkTableRows'],
+    ['--bulk-blob-chars', 'bulkBlobChars'],
+    ['--bulk-dominant-share', 'bulkDominantShare'],
+  ];
 
-    await run([
-      'node',
-      'afdocs',
-      'check',
-      'http://cmd-timeout-invalid.local',
-      '--checks',
-      'llms-txt-exists',
-      '--request-timeout',
-      value,
-    ]);
-    await new Promise((r) => setTimeout(r, 100));
+  describe.each(NUMERIC_FLAGS)('numeric flag %s', (flag, field) => {
+    // parseInt would have read these as 5, 2 and (for flags with a minimum
+    // of 0) an accepted 0.
+    it.each(['5ms', '2.5', ''])('rejects "%s"', async (value) => {
+      const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      const { run } = await import('../../../src/cli/index.js');
 
-    const errors = stderrSpy.mock.calls.map((c) => c[0]).join('');
-    expect(errors).toContain('requestTimeout');
-    expect(process.exitCode).toBe(1);
+      await run([
+        'node',
+        'afdocs',
+        'check',
+        'http://cmd-numeric-invalid.local',
+        '--checks',
+        'llms-txt-exists',
+        flag,
+        value,
+      ]);
+      await new Promise((r) => setTimeout(r, 100));
 
-    stderrSpy.mockRestore();
-  });
+      const errors = stderrSpy.mock.calls.map((c) => c[0]).join('');
+      expect(errors).toContain(`Error: ${flag} must be a whole number, got "${value}"`);
+      expect(process.exitCode).toBe(1);
 
-  it('parses the whole --request-timeout value rather than its numeric prefix', async () => {
-    server.use(
-      http.get('http://cmd-timeout-exp.local/llms.txt', () => HttpResponse.text(VALID_LLMS_TXT)),
-      http.get(
-        'http://cmd-timeout-exp.local/docs/llms.txt',
-        () => new HttpResponse(null, { status: 404 }),
-      ),
-    );
+      stderrSpy.mockRestore();
+    });
 
-    const spy = vi.spyOn(validationMod, 'validateRunnerOptions');
-    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const { run } = await import('../../../src/cli/index.js');
+    it('reads the whole value rather than its numeric prefix', async () => {
+      server.use(
+        http.get('http://cmd-numeric-exp.local/llms.txt', () => HttpResponse.text(VALID_LLMS_TXT)),
+        http.get(
+          'http://cmd-numeric-exp.local/docs/llms.txt',
+          () => new HttpResponse(null, { status: 404 }),
+        ),
+      );
 
-    await run([
-      'node',
-      'afdocs',
-      'check',
-      'http://cmd-timeout-exp.local',
-      '--checks',
-      'llms-txt-exists',
-      '--request-delay',
-      '0',
-      '--request-timeout',
-      '1e4',
-    ]);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(spy.mock.calls.at(-1)?.[0]?.requestTimeout).toBe(10000);
+      const spy = vi.spyOn(validationMod, 'validateRunnerOptions');
+      const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      const { run } = await import('../../../src/cli/index.js');
 
-    spy.mockRestore();
-    stdoutSpy.mockRestore();
+      // 1e1 is out of range or inconsistent for some flags, so the run may
+      // stop at validation; only the parsed value matters here. parseInt
+      // would have produced 1.
+      await run([
+        'node',
+        'afdocs',
+        'check',
+        'http://cmd-numeric-exp.local',
+        '--checks',
+        'llms-txt-exists',
+        flag,
+        '1e1',
+      ]);
+      await new Promise((r) => setTimeout(r, 100));
+
+      const passed = spy.mock.calls.at(-1)?.[0];
+      const parsed = field
+        .split('.')
+        .reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], passed);
+      expect(parsed).toBe(10);
+
+      spy.mockRestore();
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+    });
   });
 
   it('displays validation warnings on stderr', async () => {
