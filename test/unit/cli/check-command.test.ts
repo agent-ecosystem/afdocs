@@ -1248,22 +1248,15 @@ describe('check command config integration', () => {
     });
 
     it('reads the whole value rather than its numeric prefix', async () => {
-      server.use(
-        http.get('http://cmd-numeric-exp.local/llms.txt', () => HttpResponse.text(VALID_LLMS_TXT)),
-        http.get(
-          'http://cmd-numeric-exp.local/docs/llms.txt',
-          () => new HttpResponse(null, { status: 404 }),
-        ),
-      );
-
-      const spy = vi.spyOn(validationMod, 'validateRunnerOptions');
-      const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      // Only the parsed options matter here, so report them invalid: the
+      // command then stops before starting a scan that could outlive the test.
+      const spy = vi
+        .spyOn(validationMod, 'validateRunnerOptions')
+        .mockReturnValue({ valid: false, errors: [], warnings: [] });
       const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
       const { run } = await import('../../../src/cli/index.js');
 
-      // 1e1 is out of range or inconsistent for some flags, so the run may
-      // stop at validation; only the parsed value matters here. parseInt
-      // would have produced 1.
+      // parseInt would have produced 1.
       await run([
         'node',
         'afdocs',
@@ -1283,7 +1276,6 @@ describe('check command config integration', () => {
       expect(parsed).toBe(10);
 
       spy.mockRestore();
-      stdoutSpy.mockRestore();
       stderrSpy.mockRestore();
     });
   });
