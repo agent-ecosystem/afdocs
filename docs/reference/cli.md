@@ -184,6 +184,7 @@ The same option is available in `agent-docs.config.yml` as `options.urlPathPatte
 | -------------------------- | ------- | ------------------------------------------------------------------------------------ |
 | `--max-concurrency <n>`    | `3`     | Maximum concurrent HTTP requests                                                     |
 | `--request-delay <ms>`     | `200`   | Delay between requests in milliseconds                                               |
+| `--request-timeout <ms>`   | `15000` | Timeout for individual HTTP requests in milliseconds                                 |
 | `--canonical-origin <url>` |         | The production base URL (origin, or origin plus a path prefix) your content links to |
 
 AFDocs enforces delays between requests and caps concurrent connections to avoid overloading your server. Adjust these if you need gentler or faster runs:
@@ -195,6 +196,8 @@ afdocs check https://docs.example.com --request-delay 500 --max-concurrency 1
 # Faster (for your own infrastructure)
 afdocs check https://docs.example.com --request-delay 50 --max-concurrency 10
 ```
+
+Use `--request-timeout` when a slow server needs longer than the 15-second default to start or continue a response. A response that sends nothing for this long counts as stalled, so a very low value makes healthy pages look stalled.
 
 Use `--canonical-origin` when your site's URLs in `sitemap.xml` and `llms.txt` don't match the base URL you're testing, such as preview deployments or localhost. It accepts either a bare origin or an origin plus a path prefix:
 

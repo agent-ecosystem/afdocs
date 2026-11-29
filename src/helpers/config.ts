@@ -67,7 +67,7 @@ function validateStringArray(value: unknown, field: string, source: string): voi
 const NUMERIC_OPTION_RULES: [string, { integer?: boolean; min?: number; max?: number }][] = [
   ['maxConcurrency', { integer: true, min: 1, max: 100 }],
   ['requestDelay', { integer: true, min: 0 }],
-  ['requestTimeout', { integer: true, min: 0 }],
+  ['requestTimeout', { integer: true, min: 1 }],
   ['maxLinksToTest', { integer: true, min: 1 }],
   ['coveragePassThreshold', { integer: true, min: 0, max: 100 }],
   ['coverageWarnThreshold', { integer: true, min: 0, max: 100 }],

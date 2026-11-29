@@ -31,6 +31,7 @@ export function registerCheckCommand(program: Command): void {
     .option('--skip-checks <checks>', 'Comma-separated list of check IDs to skip')
     .option('--max-concurrency <n>', 'Maximum concurrent requests')
     .option('--request-delay <ms>', 'Delay between requests in ms')
+    .option('--request-timeout <ms>', 'Timeout for individual requests in ms (default 15000)')
     .option('--max-links <n>', 'Maximum links to test')
     .option(
       '--sampling <strategy>',
@@ -199,6 +200,10 @@ export function registerCheckCommand(program: Command): void {
         String((opts.requestDelay as string | undefined) ?? config?.options?.requestDelay ?? 200),
         10,
       );
+      const requestTimeout =
+        opts.requestTimeout != null
+          ? parseInt(String(opts.requestTimeout), 10)
+          : (config?.options?.requestTimeout ?? undefined);
       const maxLinksToTest = parseInt(
         String((opts.maxLinks as string | undefined) ?? config?.options?.maxLinksToTest ?? 50),
         10,
@@ -369,6 +374,7 @@ export function registerCheckCommand(program: Command): void {
           pass: transferPassThreshold,
           fail: transferFailThreshold,
         },
+        ...(requestTimeout != null && { requestTimeout }),
         ...(urlPathPattern && { urlPathPattern: urlPathPattern as UrlPathPattern }),
         ...(preferredLocale && { preferredLocale }),
         ...(preferredVersion && { preferredVersion }),

@@ -1149,6 +1149,82 @@ describe('check command config integration', () => {
     stdoutSpy.mockRestore();
   });
 
+  it('reads requestTimeout from config and lets --request-timeout override it', async () => {
+    server.use(
+      http.get('http://cmd-timeout.local/llms.txt', () => HttpResponse.text(VALID_LLMS_TXT)),
+      http.get(
+        'http://cmd-timeout.local/docs/llms.txt',
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+    );
+
+    const spy = vi.spyOn(validationMod, 'validateRunnerOptions');
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const { run } = await import('../../../src/cli/index.js');
+
+    // Unset, the CLI passes nothing so the runner applies DEFAULT_OPTIONS.
+    await run([
+      'node',
+      'afdocs',
+      'check',
+      'http://cmd-timeout.local',
+      '--checks',
+      'llms-txt-exists',
+      '--request-delay',
+      '0',
+    ]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(spy.mock.calls.at(-1)?.[0]?.requestTimeout).toBeUndefined();
+
+    const configPath = resolve(CONFIG_TMP, 'agent-docs.config.yml');
+    await mkdir(CONFIG_TMP, { recursive: true });
+    await writeFile(
+      configPath,
+      [
+        'url: http://cmd-timeout.local',
+        'checks:',
+        '  - llms-txt-exists',
+        'options:',
+        '  requestDelay: 0',
+        '  requestTimeout: 4000',
+        '',
+      ].join('\n'),
+    );
+    await run(['node', 'afdocs', 'check', '--config', configPath]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(spy.mock.calls.at(-1)?.[0]?.requestTimeout).toBe(4000);
+
+    await run(['node', 'afdocs', 'check', '--config', configPath, '--request-timeout', '7000']);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(spy.mock.calls.at(-1)?.[0]?.requestTimeout).toBe(7000);
+
+    spy.mockRestore();
+    stdoutSpy.mockRestore();
+  });
+
+  it('rejects --request-timeout 0', async () => {
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const { run } = await import('../../../src/cli/index.js');
+
+    await run([
+      'node',
+      'afdocs',
+      'check',
+      'http://cmd-timeout-zero.local',
+      '--checks',
+      'llms-txt-exists',
+      '--request-timeout',
+      '0',
+    ]);
+    await new Promise((r) => setTimeout(r, 100));
+
+    const errors = stderrSpy.mock.calls.map((c) => c[0]).join('');
+    expect(errors).toContain('requestTimeout');
+    expect(process.exitCode).toBe(1);
+
+    stderrSpy.mockRestore();
+  });
+
   it('displays validation warnings on stderr', async () => {
     server.use(
       http.get('http://cmd-warn.local/llms.txt', () => HttpResponse.text(VALID_LLMS_TXT)),
