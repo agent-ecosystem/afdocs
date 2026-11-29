@@ -365,7 +365,7 @@ registerCheck({
   id: 'bot-protection-interference',
   category: 'authentication',
   description:
-    'Whether bot-protection systems interfere with automated fetching of documentation content',
+    'Whether bot-protection systems (CDN bot management, web application firewalls, rate limiting) interfered with fetching documentation during the run',
   dependsOn: [],
   run: check,
 });

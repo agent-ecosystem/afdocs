@@ -229,7 +229,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'tabbed-content-serialization',
   category: 'content-structure',
-  description: 'Whether tabbed/accordion content serializes into oversized output',
+  description: 'Whether tabbed or accordion content becomes oversized output when serialized',
   dependsOn: [],
   run: check,
 });

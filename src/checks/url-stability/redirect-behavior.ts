@@ -156,7 +156,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'redirect-behavior',
   category: 'url-stability',
-  description: 'Whether redirects are same-host HTTP redirects',
+  description: 'Whether redirects use standard HTTP redirects and stay on the same host',
   dependsOn: [],
   run: check,
 });

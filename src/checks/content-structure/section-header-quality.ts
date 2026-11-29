@@ -380,7 +380,8 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'section-header-quality',
   category: 'content-structure',
-  description: 'Whether headers in tabbed sections include variant context',
+  description:
+    'Whether headers in tabbed sections carry enough context to make sense without the surrounding UI',
   // No hard dependency: we read from previousResults if available,
   // but the check handles missing data gracefully (returns skip).
   dependsOn: [],

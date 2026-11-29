@@ -252,7 +252,7 @@ async function checkLlmsTxtExists(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'llms-txt-exists',
   category: 'content-discoverability',
-  description: 'Whether llms.txt is discoverable at any of the candidate locations',
+  description: 'Whether the site has an llms.txt file at a discoverable location',
   dependsOn: [],
   run: checkLlmsTxtExists,
 });
