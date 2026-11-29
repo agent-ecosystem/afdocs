@@ -243,7 +243,8 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'cache-header-hygiene',
   category: 'observability',
-  description: 'Whether cache headers on llms.txt and markdown endpoints allow timely updates',
+  description:
+    'Whether cache headers on llms.txt and sampled documentation pages allow timely updates',
   dependsOn: [],
   run: check,
 });
