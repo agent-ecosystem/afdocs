@@ -1,5 +1,5 @@
 import type { CheckResult, ReportResult } from '../types.js';
-import { CATEGORIES, MIN_PAGES_FOR_SCORING } from '../constants.js';
+import { CATEGORIES, MIN_PAGES_FOR_SCORING, SCORING_VERSION } from '../constants.js';
 import type { CategoryScore, CheckScore, Grade, ScoreCap, ScoreResult } from './types.js';
 import { getCheckWeight } from './weights.js';
 import { getCheckProportion } from './proportions.js';
@@ -149,6 +149,7 @@ export function computeScore(report: ReportResult): ScoreResult {
   }
 
   const scoreResult: ScoreResult = {
+    scoringVersion: SCORING_VERSION,
     overall,
     grade: toGrade(overall),
     categoryScores,

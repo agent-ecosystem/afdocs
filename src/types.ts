@@ -385,6 +385,10 @@ export interface ReportResult {
   url: string;
   timestamp: string;
   specUrl: string;
+  /** Version of the afdocs package that produced the report. */
+  afdocsVersion?: string;
+  /** Version of the Agent-Friendly Documentation Spec the checks implement (e.g. 'v0.6.0'). */
+  specVersion?: string;
   results: CheckResult[];
   summary: {
     total: number;

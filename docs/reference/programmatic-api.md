@@ -21,6 +21,8 @@ for (const result of report.results) {
 
 - `url` — the URL that was checked
 - `timestamp` — when the check ran
+- `afdocsVersion` — the version of AFDocs that produced the report (e.g. `0.23.0`)
+- `specVersion` — the version of the [Agent-Friendly Documentation Spec](https://agentdocsspec.com/spec/web/) the checks implement (e.g. `v0.6.0`)
 - `results` — array of `CheckResult` objects (one per check)
 - `summary` — counts by status (pass, warn, fail, skip, error)
 - `checkDefinitions` — what each check in `results` looks for, keyed by check ID: a one-sentence `description` and the `specUrl` of the check's section in the spec. See [Label checks and categories](#label-checks-and-categories)
@@ -69,7 +71,7 @@ const rows = report.results.map((result) => ({
 
 Both maps describe exactly the checks and categories in `results`. A run limited with `checkIds` gets a correspondingly smaller map, and checks that were skipped are included because they still appear in `results`. The same maps appear in the CLI's `--format json` output.
 
-Both fields are optional in the `ReportResult` type. Reports saved by AFDocs versions before these fields were added don't have them, so code that reads stored reports should handle their absence.
+These fields, along with `afdocsVersion` and `specVersion`, are optional in the `ReportResult` type. Reports saved by AFDocs versions before these fields were added don't have them, so code that reads stored reports should handle their absence.
 
 ## Run with options
 

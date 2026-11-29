@@ -45,7 +45,7 @@ While a run is in progress, each check writes a numbered progress line to stderr
 
 - **`text`** is the default. Shows per-check pass/warn/fail/skip results. Add `--verbose` for per-page details and `--fixes` for fix suggestions. Useful when iterating on individual check fixes.
 - **`scorecard`** includes the overall score, per-category scores, interaction diagnostics, and fix suggestions for every failing check. This is the best starting point for understanding your site's agent-friendliness.
-- **`json`** produces machine-readable output for scripting and automation. Add `--score` to include scoring data and fix suggestions. Alongside the `results` array, the report includes a `checkDefinitions` map (each check's description and spec link, keyed by check ID) and a `categories` map (each category's display name, keyed by category ID), so dashboards built on the JSON can label checks without a hardcoded list. See [Label checks and categories](/reference/programmatic-api#label-checks-and-categories).
+- **`json`** produces machine-readable output for scripting and automation. Add `--score` to include scoring data and fix suggestions. Alongside the `results` array, the report includes a `checkDefinitions` map (each check's description and spec link, keyed by check ID) and a `categories` map (each category's display name, keyed by category ID), so dashboards built on the JSON can label checks without a hardcoded list. The report also records the `afdocsVersion` and `specVersion` that produced it, and with `--score`, `scoring.scoringVersion`. See [Label checks and categories](/reference/programmatic-api#label-checks-and-categories).
 
 ### Config file
 

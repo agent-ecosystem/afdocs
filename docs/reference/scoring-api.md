@@ -35,16 +35,17 @@ This is the same function; the subpath is provided for consumers who want a narr
 
 `computeScore` returns a `ScoreResult` with these fields:
 
-| Field            | Type                            | Description                                                                                                                           |
-| ---------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `overall`        | `number`                        | The overall score (0-100)                                                                                                             |
-| `grade`          | `Grade`                         | Letter grade (`A+`, `A`, `B`, `C`, `D`, `F`)                                                                                          |
-| `categoryScores` | `Record<string, CategoryScore>` | Per-category score and grade. `score` and `grade` are `null` when all checks in the category are `notApplicable` (insufficient data). |
-| `checkScores`    | `Record<string, CheckScore>`    | Per-check scoring details (weight, coefficient, proportion, earned score, scoreDisplayMode)                                           |
-| `diagnostics`    | `Diagnostic[]`                  | Interaction diagnostics that fired                                                                                                    |
-| `cap`            | `ScoreCap`                      | Score cap that was applied (present only when a cap reduced the score)                                                                |
-| `resolutions`    | `Record<string, string>`        | Fix suggestions keyed by check ID                                                                                                     |
-| `tagScores`      | `Record<string, TagScore>`      | Per-tag aggregate scores (present when curated pages have tags)                                                                       |
+| Field            | Type                            | Description                                                                                                                                                                                     |
+| ---------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scoringVersion` | `string`                        | The version of the [scoring method](/agent-score-calculation) that produced the score. Scores from different scoring versions are not comparable, so check this before comparing stored scores. |
+| `overall`        | `number`                        | The overall score (0-100)                                                                                                                                                                       |
+| `grade`          | `Grade`                         | Letter grade (`A+`, `A`, `B`, `C`, `D`, `F`)                                                                                                                                                    |
+| `categoryScores` | `Record<string, CategoryScore>` | Per-category score and grade. `score` and `grade` are `null` when all checks in the category are `notApplicable` (insufficient data).                                                           |
+| `checkScores`    | `Record<string, CheckScore>`    | Per-check scoring details (weight, coefficient, proportion, earned score, scoreDisplayMode)                                                                                                     |
+| `diagnostics`    | `Diagnostic[]`                  | Interaction diagnostics that fired                                                                                                                                                              |
+| `cap`            | `ScoreCap`                      | Score cap that was applied (present only when a cap reduced the score)                                                                                                                          |
+| `resolutions`    | `Record<string, string>`        | Fix suggestions keyed by check ID                                                                                                                                                               |
+| `tagScores`      | `Record<string, TagScore>`      | Per-tag aggregate scores (present when curated pages have tags)                                                                                                                                 |
 
 Each `CheckScore` includes a `scoreDisplayMode` field (`"numeric"` or `"notApplicable"`). When automatic page discovery finds fewer than 5 pages, page-level checks are marked `"notApplicable"` and excluded from overall and category score calculations. See [Insufficient data](/agent-score-calculation#insufficient-data) for details.
 

@@ -34,6 +34,7 @@ function makeReport(overrides?: Partial<ReportResult>): ReportResult {
 
 function makeScoreResult(overrides?: Partial<ScoreResult>): ScoreResult {
   return {
+    scoringVersion: '0.2.0',
     overall: 72,
     grade: 'C',
     categoryScores: {

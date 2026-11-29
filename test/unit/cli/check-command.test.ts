@@ -191,6 +191,9 @@ describe('check command', () => {
     const parsed = JSON.parse(output.trim());
     expect(parsed.scoring).toBeDefined();
     expect(parsed.scoring.overall).toBeTypeOf('number');
+    expect(parsed.scoring.scoringVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(parsed.afdocsVersion).toMatch(/^\d+\.\d+\.\d+/);
+    expect(parsed.specVersion).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(parsed.scoring.grade).toBeTypeOf('string');
 
     writeSpy.mockRestore();

@@ -6,7 +6,14 @@ import type {
   RunnerOptions,
   ReportResult,
 } from './types.js';
-import { CATEGORIES, DEFAULT_OPTIONS, SPEC_BASE_URL, specCheckUrl } from './constants.js';
+import {
+  CATEGORIES,
+  DEFAULT_OPTIONS,
+  SPEC_BASE_URL,
+  SPEC_VERSION,
+  specCheckUrl,
+} from './constants.js';
+import { AFDOCS_VERSION } from './version.js';
 import { createHttpClient } from './http.js';
 import { getChecksSorted } from './checks/registry.js';
 import { validateRunnerOptions } from './validation.js';
@@ -264,6 +271,8 @@ export async function runChecks(
     url: baseUrl,
     timestamp: new Date().toISOString(),
     specUrl: SPEC_BASE_URL,
+    afdocsVersion: AFDOCS_VERSION,
+    specVersion: SPEC_VERSION,
     results,
     summary,
     checkDefinitions,

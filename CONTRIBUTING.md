@@ -110,8 +110,10 @@ goals. Things worth discussing up front:
 ### Scoring changes
 
 `SCORING.md` carries a scoring version, separate from the package version and
-the spec version. Bump it whenever a change alters what a site would score
-without the site changing:
+the spec version. The same version is the `SCORING_VERSION` constant in
+`src/constants.ts`, which reports carry as `scoring.scoringVersion`; a test
+fails if the two differ. Bump both whenever a change alters what a site would
+score without the site changing:
 
 - adding or removing a check (the denominator changes)
 - changing a weight tier, warn coefficient, threshold, cap, or the formula

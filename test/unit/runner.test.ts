@@ -3,7 +3,8 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createContext, normalizeCanonical, normalizeUrl, runChecks } from '../../src/runner.js';
 import { getAllChecks, registerCheck } from '../../src/checks/registry.js';
-import { CATEGORIES } from '../../src/constants.js';
+import { CATEGORIES, SPEC_VERSION } from '../../src/constants.js';
+import packageJson from '../../package.json' with { type: 'json' };
 import type { CheckProgressEvent } from '../../src/types.js';
 import '../../src/checks/index.js';
 import { mockSitemapNotFound } from '../helpers/mock-sitemap-not-found.js';
@@ -798,6 +799,18 @@ describe('runChecks check and category metadata', () => {
       description: 'Whether the site has an llms.txt file at a discoverable location',
       specUrl: 'https://agentdocsspec.com/spec/web/content-discoverability/#llms-txt-exists',
     });
+  });
+
+  it('records the afdocs and spec versions that produced the report', async () => {
+    mockNoLlmsTxt('http://meta-version-test.local');
+
+    const report = await runChecks('http://meta-version-test.local', {
+      requestDelay: 0,
+      checkIds: ['llms-txt-exists'],
+    });
+
+    expect(report.afdocsVersion).toBe(packageJson.version);
+    expect(report.specVersion).toBe(SPEC_VERSION);
   });
 
   it('names only the categories in results, including those of skipped checks', async () => {

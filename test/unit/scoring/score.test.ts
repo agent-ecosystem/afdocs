@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeScore, toGrade } from '../../../src/scoring/score.js';
+import { readFileSync } from 'node:fs';
+import { SCORING_VERSION, SPEC_VERSION } from '../../../src/constants.js';
 import type { CheckResult, ReportResult, SamplingStrategy } from '../../../src/types.js';
 
 function makeResult(
@@ -42,6 +44,26 @@ describe('toGrade', () => {
     expect(toGrade(60)).toBe('D');
     expect(toGrade(59)).toBe('F');
     expect(toGrade(0)).toBe('F');
+  });
+});
+
+describe('scoring version', () => {
+  const header = readFileSync(new URL('../../../SCORING.md', import.meta.url), 'utf8').split(
+    '\n',
+  )[2];
+
+  it('stamps the score with the scoring version', () => {
+    expect(computeScore(makeReport([])).scoringVersion).toBe(SCORING_VERSION);
+  });
+
+  // SCORING.md is the published statement of the scoring method; the constant
+  // is what reports carry. A bump has to change both.
+  it('matches the scoring version stated in SCORING.md', () => {
+    expect(header).toContain(`Scoring Version: ${SCORING_VERSION} `);
+  });
+
+  it('SCORING.md names the spec version the release implements', () => {
+    expect(header).toContain(`Agent-Friendly Docs Spec ${SPEC_VERSION}]`);
   });
 });
 
