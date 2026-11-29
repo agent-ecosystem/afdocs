@@ -291,7 +291,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'content-start-position',
   category: 'page-size',
-  description: 'How far into content the actual documentation begins',
+  description: 'How far into the response the actual documentation content begins',
   dependsOn: [],
   run: check,
 });

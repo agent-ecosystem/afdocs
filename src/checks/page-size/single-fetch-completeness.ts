@@ -358,7 +358,7 @@ registerCheck({
   id: 'single-fetch-completeness',
   category: 'page-size',
   description:
-    'Whether markdown responses are complete in one fetch or declare a working continuation',
+    'Whether a markdown response delivers its complete content in one fetch or, when it does not, links to the rest in a way agents can follow',
   dependsOn: [['markdown-url-support', 'content-negotiation', 'llms-txt-links-markdown']],
   run: check,
 });

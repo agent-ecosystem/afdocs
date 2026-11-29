@@ -2,7 +2,9 @@ import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createContext, normalizeCanonical, normalizeUrl, runChecks } from '../../src/runner.js';
-import { registerCheck } from '../../src/checks/registry.js';
+import { getAllChecks, registerCheck } from '../../src/checks/registry.js';
+import { CATEGORIES, SPEC_VERSION } from '../../src/constants.js';
+import packageJson from '../../package.json' with { type: 'json' };
 import type { CheckProgressEvent } from '../../src/types.js';
 import '../../src/checks/index.js';
 import { mockSitemapNotFound } from '../helpers/mock-sitemap-not-found.js';
@@ -770,6 +772,76 @@ describe('runChecks onProgress', () => {
       expect(last.result.status).toBe('error');
       expect(last.result.message).toContain('progress boom');
     }
+  });
+});
+
+describe('runChecks check and category metadata', () => {
+  function mockNoLlmsTxt(origin: string) {
+    server.use(
+      http.get(`${origin}/llms.txt`, () => new HttpResponse(null, { status: 404 })),
+      http.get(`${origin}/docs/llms.txt`, () => new HttpResponse(null, { status: 404 })),
+    );
+    mockSitemapNotFound(server, origin);
+  }
+
+  it('describes every check in results with its description and spec URL', async () => {
+    mockNoLlmsTxt('http://meta-test.local');
+
+    const report = await runChecks('http://meta-test.local', {
+      requestDelay: 0,
+      checkIds: ['llms-txt-exists', 'llms-txt-valid'],
+    });
+
+    expect(Object.keys(report.checkDefinitions!).sort()).toEqual(
+      report.results.map((r) => r.id).sort(),
+    );
+    expect(report.checkDefinitions!['llms-txt-exists']).toEqual({
+      description: 'Whether the site has an llms.txt file at a discoverable location',
+      specUrl: 'https://agentdocsspec.com/spec/web/content-discoverability/#llms-txt-exists',
+    });
+  });
+
+  it('records the afdocs and spec versions that produced the report', async () => {
+    mockNoLlmsTxt('http://meta-version-test.local');
+
+    const report = await runChecks('http://meta-version-test.local', {
+      requestDelay: 0,
+      checkIds: ['llms-txt-exists'],
+    });
+
+    expect(report.afdocsVersion).toBe(packageJson.version);
+    expect(report.specVersion).toBe(SPEC_VERSION);
+  });
+
+  it('names only the categories in results, including those of skipped checks', async () => {
+    mockNoLlmsTxt('http://meta-cat-test.local');
+
+    const report = await runChecks('http://meta-cat-test.local', {
+      requestDelay: 0,
+      checkIds: ['llms-txt-exists', 'redirect-behavior'],
+      skipCheckIds: ['redirect-behavior'],
+    });
+
+    expect(report.results.find((r) => r.id === 'redirect-behavior')!.status).toBe('skip');
+    expect(report.checkDefinitions!['redirect-behavior'].description).toBe(
+      'Whether redirects use standard HTTP redirects and stay on the same host',
+    );
+    expect(report.categories).toEqual({
+      'content-discoverability': { name: 'Content Discoverability', order: 1 },
+      'url-stability': { name: 'URL Stability and Redirects', order: 5 },
+    });
+  });
+
+  it('every registered check has a known category and a one-sentence description', () => {
+    const categoryIds: string[] = CATEGORIES.map((c) => c.id);
+    for (const check of getAllChecks()) {
+      // Checks registered by other tests in this file use ad hoc categories.
+      if (!categoryIds.includes(check.category)) continue;
+      expect(check.description, check.id).not.toMatch(/\.\s|\.$/);
+      expect(check.description, check.id).not.toMatch(/\byour?\b/i);
+    }
+    const shipped = getAllChecks().filter((c) => categoryIds.includes(c.category));
+    expect(shipped.length).toBeGreaterThanOrEqual(28);
   });
 });
 

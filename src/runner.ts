@@ -1,5 +1,19 @@
-import type { CheckContext, CheckResult, RunnerOptions, ReportResult } from './types.js';
-import { DEFAULT_OPTIONS, SPEC_BASE_URL } from './constants.js';
+import type {
+  CategoryInfo,
+  CheckContext,
+  CheckDefinitionInfo,
+  CheckResult,
+  RunnerOptions,
+  ReportResult,
+} from './types.js';
+import {
+  CATEGORIES,
+  DEFAULT_OPTIONS,
+  SPEC_BASE_URL,
+  SPEC_VERSION,
+  specCheckUrl,
+} from './constants.js';
+import { AFDOCS_VERSION } from './version.js';
 import { createHttpClient } from './http.js';
 import { getChecksSorted } from './checks/registry.js';
 import { validateRunnerOptions } from './validation.js';
@@ -235,6 +249,19 @@ export async function runChecks(
     error: results.filter((r) => r.status === 'error').length,
   };
 
+  // Describe exactly the checks and categories that appear in results, so a
+  // consumer can label them without a hardcoded map of IDs.
+  const checkDefinitions: Record<string, CheckDefinitionInfo> = {};
+  const categories: Record<string, CategoryInfo> = {};
+  for (const check of selectedChecks) {
+    checkDefinitions[check.id] = {
+      description: check.description,
+      specUrl: specCheckUrl(check.category, check.id),
+    };
+    const category = CATEGORIES.find((c) => c.id === check.category);
+    if (category) categories[category.id] = { name: category.name, order: category.order };
+  }
+
   const urlTags = ctx._sampledPages?.urlTags;
   const discoverySources = ctx._sampledPages?.sources;
   const testedPages = ctx._sampledPages?.urls.length;
@@ -244,8 +271,12 @@ export async function runChecks(
     url: baseUrl,
     timestamp: new Date().toISOString(),
     specUrl: SPEC_BASE_URL,
+    afdocsVersion: AFDOCS_VERSION,
+    specVersion: SPEC_VERSION,
     results,
     summary,
+    checkDefinitions,
+    categories,
     ...(urlTags && { urlTags }),
     ...(discoverySources && { discoverySources }),
     ...(testedPages !== undefined && { testedPages }),

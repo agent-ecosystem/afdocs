@@ -64,6 +64,8 @@ export interface Diagnostic {
 }
 
 export interface ScoreResult {
+  /** Version of the scoring method that produced this score. Scores from different versions are not comparable. */
+  scoringVersion: string;
   overall: number;
   grade: Grade;
   /** Present when a critical check cap reduced the score. */

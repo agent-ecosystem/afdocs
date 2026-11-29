@@ -162,7 +162,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'page-size-html',
   category: 'page-size',
-  description: 'Character count of HTML response and post-conversion size',
+  description: 'Character count of the HTML response and its size after conversion to markdown',
   dependsOn: [],
   run: check,
 });

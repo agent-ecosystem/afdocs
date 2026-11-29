@@ -111,3 +111,9 @@ export function specCheckUrl(category: string, checkId: string): string {
 
 /** Version of the Agent-Friendly Documentation Spec implemented by this release. */
 export const SPEC_VERSION = 'v0.6.0';
+
+/**
+ * Version of the scoring method, as stated at the top of SCORING.md. Scores
+ * from different scoring versions are not comparable. Bump the two together.
+ */
+export const SCORING_VERSION = '0.2.0';

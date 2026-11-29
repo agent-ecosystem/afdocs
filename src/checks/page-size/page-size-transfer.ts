@@ -221,7 +221,8 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'page-size-transfer',
   category: 'page-size',
-  description: 'Served byte size of the HTML document after transfer decoding',
+  description:
+    'How many bytes an agent downloads to read one page, measured as the size of the HTML document after decompression',
   dependsOn: [],
   run: check,
 });

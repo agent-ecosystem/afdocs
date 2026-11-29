@@ -11,6 +11,8 @@ export type {
   CheckProgressCompleteEvent,
   RunnerOptions,
   ReportResult,
+  CheckDefinitionInfo,
+  CategoryInfo,
   AgentDocsConfig,
   DiscoveredFile,
   SizeThresholds,
@@ -32,7 +34,9 @@ export {
   CATEGORIES,
   VALID_SAMPLING_STRATEGIES,
   SPEC_VERSION,
+  SCORING_VERSION,
 } from './constants.js';
+export { AFDOCS_VERSION } from './version.js';
 export { validateRunnerOptions } from './validation.js';
 export type { ValidationResult, ValidationIssue } from './validation.js';
 export { createContext, normalizeUrl, runChecks } from './runner.js';

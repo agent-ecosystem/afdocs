@@ -189,7 +189,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
 registerCheck({
   id: 'content-negotiation',
   category: 'markdown-availability',
-  description: 'Whether the server responds to Accept: text/markdown',
+  description: 'Whether the server returns markdown when a request sends Accept: text/markdown',
   dependsOn: [],
   run: check,
 });

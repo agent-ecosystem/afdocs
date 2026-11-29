@@ -21,12 +21,57 @@ for (const result of report.results) {
 
 - `url` — the URL that was checked
 - `timestamp` — when the check ran
+- `afdocsVersion` — the version of AFDocs that produced the report (e.g. `0.23.0`)
+- `specVersion` — the version of the [Agent-Friendly Documentation Spec](https://agentdocsspec.com/spec/web/) the checks implement (e.g. `v0.6.0`)
 - `results` — array of `CheckResult` objects (one per check)
 - `summary` — counts by status (pass, warn, fail, skip, error)
+- `checkDefinitions` — what each check in `results` looks for, keyed by check ID: a one-sentence `description` and the `specUrl` of the check's section in the spec. See [Label checks and categories](#label-checks-and-categories)
+- `categories` — the display `name` and sort `order` of each category that appears in `results`, keyed by category ID
 - `testedPages` — number of pages tested by page-level checks (present when page discovery ran)
 - `samplingStrategy` — the sampling strategy used (`random`, `deterministic`, `curated`, or `none`)
 - `requestSummary` — aggregate of every HTTP request the run made: `requests`, `stalledBodies`, `challengePages`, `fetchErrors`, `failed`, and `failureRate` (0–100). Feeds the [bot protection scan-reliability diagnostic](/interaction-diagnostics#bot-protection-degrading-scan-reliability)
 - `networkContext` — where the scan ran from: `developer-machine`, `ci`, or `cloud`, with `source` set to `environment` (classified from environment variables, with the `indicator` variable that matched) or `option` (the `networkContext` runner option). Never includes an IP address
+
+## Label checks and categories
+
+Each entry in `results` identifies its check and category by ID (`markdown-url-support`, `markdown-availability`). The report carries the human-readable text for those IDs in two maps, so a dashboard or custom report doesn't need its own hardcoded list:
+
+```json
+{
+  "results": [
+    {
+      "id": "markdown-url-support",
+      "category": "markdown-availability",
+      "status": "pass",
+      "message": "..."
+    }
+  ],
+  "checkDefinitions": {
+    "markdown-url-support": {
+      "description": "Whether appending .md to page URLs returns valid markdown",
+      "specUrl": "https://agentdocsspec.com/spec/web/markdown-availability/#markdown-url-support"
+    }
+  },
+  "categories": {
+    "markdown-availability": { "name": "Markdown Availability", "order": 2 }
+  }
+}
+```
+
+Look up each result's `id` in `checkDefinitions` and its `category` in `categories`:
+
+```ts
+const rows = report.results.map((result) => ({
+  ...result,
+  description: report.checkDefinitions?.[result.id]?.description,
+  specUrl: report.checkDefinitions?.[result.id]?.specUrl,
+  categoryName: report.categories?.[result.category]?.name,
+}));
+```
+
+Both maps describe exactly the checks and categories in `results`. A run limited with `checkIds` gets a correspondingly smaller map, and checks that were skipped are included because they still appear in `results`. The same maps appear in the CLI's `--format json` output.
+
+These fields, along with `afdocsVersion` and `specVersion`, are optional in the `ReportResult` type. Reports saved by AFDocs versions before these fields were added don't have them, so code that reads stored reports should handle their absence.
 
 ## Run with options
 
@@ -129,6 +174,27 @@ for (const check of sorted) {
 }
 ```
 
+## List categories
+
+`CATEGORIES` lists every check category in display order. Each entry has the category `id` that check results and definitions refer to, a human-readable `name`, and a 1-based `order`:
+
+```ts
+import { CATEGORIES } from 'afdocs';
+
+for (const category of CATEGORIES) {
+  console.log(`${category.order}. ${category.name} (${category.id})`);
+}
+// 1. Content Discoverability (content-discoverability)
+// 2. Markdown Availability (markdown-availability)
+// 3. Page Size and Truncation Risk (page-size)
+// 4. Content Structure (content-structure)
+// 5. URL Stability and Redirects (url-stability)
+// 6. Observability and Content Health (observability)
+// 7. Authentication and Access (authentication)
+```
+
+Use `getAllChecks` and `CATEGORIES` when you need the full catalog. To label the results of one run, the [maps on the report](#label-checks-and-categories) are simpler.
+
 ## Validate options
 
 Both `runChecks` and `createContext` validate options and throw on invalid input. If you want to check options before calling either function (for example, to show validation errors in a UI or dry-run mode), use `validateRunnerOptions`:
@@ -174,6 +240,8 @@ import type {
   CheckResult,
   CheckStatus, // 'pass' | 'warn' | 'fail' | 'skip' | 'error'
   ReportResult,
+  CheckDefinitionInfo, // entry in report.checkDefinitions
+  CategoryInfo, // entry in report.categories
   RunnerOptions,
   CheckOptions,
   CheckProgressEvent, // CheckProgressStartEvent | CheckProgressCompleteEvent
