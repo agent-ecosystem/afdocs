@@ -86,7 +86,7 @@ export function validateRunnerOptions(options: Partial<RunnerOptions>): Validati
     validateNumber(options.maxConcurrency, 'maxConcurrency', { integer: true, min: 1, max: 100 }),
   );
   pushError(validateNumber(options.requestDelay, 'requestDelay', { integer: true, min: 0 }));
-  pushError(validateNumber(options.requestTimeout, 'requestTimeout', { integer: true, min: 0 }));
+  pushError(validateNumber(options.requestTimeout, 'requestTimeout', { integer: true, min: 1 }));
   pushError(validateNumber(options.maxLinksToTest, 'maxLinksToTest', { integer: true, min: 1 }));
 
   if (options.thresholds) {

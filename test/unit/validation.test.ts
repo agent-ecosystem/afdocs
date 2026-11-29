@@ -117,6 +117,18 @@ describe('validateRunnerOptions', () => {
     });
   });
 
+  describe('numeric range: requestTimeout', () => {
+    it('accepts 1', () => {
+      expect(validateRunnerOptions({ requestTimeout: 1 }).valid).toBe(true);
+    });
+
+    it('rejects 0', () => {
+      const result = validateRunnerOptions({ requestTimeout: 0 });
+      expect(result.valid).toBe(false);
+      expect(result.errors[0].field).toBe('requestTimeout');
+    });
+  });
+
   describe('numeric range: maxLinksToTest', () => {
     it('rejects 0', () => {
       const result = validateRunnerOptions({ maxLinksToTest: 0 });
