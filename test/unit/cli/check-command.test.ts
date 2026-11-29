@@ -273,6 +273,11 @@ describe('check command', () => {
     const parsed = JSON.parse(output.trim());
     expect(parsed.networkContext).toEqual({ classification: 'ci', source: 'option' });
     expect(parsed.requestSummary.requests).toBeGreaterThan(0);
+    expect(parsed.checkDefinitions['llms-txt-exists'].description).toEqual(expect.any(String));
+    expect(parsed.checkDefinitions['llms-txt-exists'].specUrl).toBe(
+      'https://agentdocsspec.com/spec/web/content-discoverability/#llms-txt-exists',
+    );
+    expect(parsed.categories['content-discoverability'].name).toBe('Content Discoverability');
 
     writeSpy.mockRestore();
   });

@@ -11,6 +11,8 @@ export type {
   CheckProgressCompleteEvent,
   RunnerOptions,
   ReportResult,
+  CheckDefinitionInfo,
+  CategoryInfo,
   AgentDocsConfig,
   DiscoveredFile,
   SizeThresholds,

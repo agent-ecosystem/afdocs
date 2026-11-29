@@ -365,6 +365,22 @@ export interface RunnerOptions extends CheckOptions {
   onProgress?: (event: CheckProgressEvent) => void;
 }
 
+/** Report-level metadata for one check: the serializable part of its `CheckDefinition`. */
+export interface CheckDefinitionInfo {
+  /** One-sentence statement of what the check looks for. */
+  description: string;
+  /** URL of the check's section in the spec. */
+  specUrl: string;
+}
+
+/** Report-level metadata for one category. */
+export interface CategoryInfo {
+  /** Human-readable category name. */
+  name: string;
+  /** 1-based position of the category in the spec and in CLI output. */
+  order: number;
+}
+
 export interface ReportResult {
   url: string;
   timestamp: string;
@@ -378,6 +394,16 @@ export interface ReportResult {
     skip: number;
     error: number;
   };
+  /**
+   * What each check in `results` looks for and where the spec defines it,
+   * keyed by check ID. Join to `results` on `id`.
+   */
+  checkDefinitions?: Record<string, CheckDefinitionInfo>;
+  /**
+   * Display name and sort order of each category that appears in `results`,
+   * keyed by category ID. Join to `results` on `category`.
+   */
+  categories?: Record<string, CategoryInfo>;
   /** When curated pages have tags, maps page URL to tag label. */
   urlTags?: Record<string, string>;
   /** Which discovery methods contributed to the page URL set. */
