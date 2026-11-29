@@ -1202,7 +1202,7 @@ describe('check command config integration', () => {
     stdoutSpy.mockRestore();
   });
 
-  it('rejects --request-timeout 0', async () => {
+  it.each(['0', '1.5', '10s', ''])('rejects --request-timeout "%s"', async (value) => {
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     const { run } = await import('../../../src/cli/index.js');
 
@@ -1210,11 +1210,11 @@ describe('check command config integration', () => {
       'node',
       'afdocs',
       'check',
-      'http://cmd-timeout-zero.local',
+      'http://cmd-timeout-invalid.local',
       '--checks',
       'llms-txt-exists',
       '--request-timeout',
-      '0',
+      value,
     ]);
     await new Promise((r) => setTimeout(r, 100));
 
@@ -1223,6 +1223,38 @@ describe('check command config integration', () => {
     expect(process.exitCode).toBe(1);
 
     stderrSpy.mockRestore();
+  });
+
+  it('parses the whole --request-timeout value rather than its numeric prefix', async () => {
+    server.use(
+      http.get('http://cmd-timeout-exp.local/llms.txt', () => HttpResponse.text(VALID_LLMS_TXT)),
+      http.get(
+        'http://cmd-timeout-exp.local/docs/llms.txt',
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+    );
+
+    const spy = vi.spyOn(validationMod, 'validateRunnerOptions');
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const { run } = await import('../../../src/cli/index.js');
+
+    await run([
+      'node',
+      'afdocs',
+      'check',
+      'http://cmd-timeout-exp.local',
+      '--checks',
+      'llms-txt-exists',
+      '--request-delay',
+      '0',
+      '--request-timeout',
+      '1e4',
+    ]);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(spy.mock.calls.at(-1)?.[0]?.requestTimeout).toBe(10000);
+
+    spy.mockRestore();
+    stdoutSpy.mockRestore();
   });
 
   it('displays validation warnings on stderr', async () => {

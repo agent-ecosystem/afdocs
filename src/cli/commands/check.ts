@@ -200,9 +200,11 @@ export function registerCheckCommand(program: Command): void {
         String((opts.requestDelay as string | undefined) ?? config?.options?.requestDelay ?? 200),
         10,
       );
+      // Number, not parseInt: parseInt reads only the numeric prefix, so "1e4"
+      // would become a 1 ms timeout and "1.5" would slip past the integer check.
       const requestTimeout =
         opts.requestTimeout != null
-          ? parseInt(String(opts.requestTimeout), 10)
+          ? Number(opts.requestTimeout)
           : (config?.options?.requestTimeout ?? undefined);
       const maxLinksToTest = parseInt(
         String((opts.maxLinks as string | undefined) ?? config?.options?.maxLinksToTest ?? 50),
