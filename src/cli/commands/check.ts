@@ -21,6 +21,25 @@ import '../../checks/index.js';
 
 const FORMAT_OPTIONS = ['text', 'json', 'scorecard'] as const;
 
+/**
+ * Convert a numeric flag's raw argument, or return undefined when the flag
+ * was not passed. Uses Number rather than parseInt: parseInt reads only the
+ * numeric prefix, so "1e4" would become 1 and "500ms" would become 500.
+ * A value that is not a whole number is reported in `errors` by flag name,
+ * quoting what the user typed; range checks stay with validateRunnerOptions.
+ */
+function parseNumericFlag(flag: string, value: unknown, errors: string[]): number | undefined {
+  if (value == null) return undefined;
+  const raw = String(value).trim();
+  // Number('') is 0, which would pass for flags whose minimum is 0.
+  const parsed = raw === '' ? NaN : Number(raw);
+  if (!Number.isInteger(parsed)) {
+    errors.push(`${flag} must be a whole number, got "${value}"`);
+    return undefined;
+  }
+  return parsed;
+}
+
 export function registerCheckCommand(program: Command): void {
   program
     .command('check [url]')
@@ -173,6 +192,7 @@ export function registerCheckCommand(program: Command): void {
       const url = normalizeUrl(resolvedUrl);
 
       // Resolve options: CLI flags > config > hardcoded defaults
+      const flagErrors: string[] = [];
       const checkIds = opts.checks
         ? (opts.checks as string).split(',').map((s) => s.trim())
         : config?.checks;
@@ -192,52 +212,37 @@ export function registerCheckCommand(program: Command): void {
 
       const sampling = samplingRaw as SamplingStrategy;
 
-      const maxConcurrency = parseInt(
-        String((opts.maxConcurrency as string | undefined) ?? config?.options?.maxConcurrency ?? 3),
-        10,
-      );
-      const requestDelay = parseInt(
-        String((opts.requestDelay as string | undefined) ?? config?.options?.requestDelay ?? 200),
-        10,
-      );
-      // Number, not parseInt: parseInt reads only the numeric prefix, so "1e4"
-      // would become a 1 ms timeout and "1.5" would slip past the integer check.
+      const maxConcurrency =
+        parseNumericFlag('--max-concurrency', opts.maxConcurrency, flagErrors) ??
+        config?.options?.maxConcurrency ??
+        3;
+      const requestDelay =
+        parseNumericFlag('--request-delay', opts.requestDelay, flagErrors) ??
+        config?.options?.requestDelay ??
+        200;
       const requestTimeout =
-        opts.requestTimeout != null
-          ? Number(opts.requestTimeout)
-          : (config?.options?.requestTimeout ?? undefined);
-      const maxLinksToTest = parseInt(
-        String((opts.maxLinks as string | undefined) ?? config?.options?.maxLinksToTest ?? 50),
-        10,
-      );
-      const passThreshold = parseInt(
-        String(
-          (opts.passThreshold as string | undefined) ?? config?.options?.thresholds?.pass ?? 50000,
-        ),
-        10,
-      );
-      const failThreshold = parseInt(
-        String(
-          (opts.failThreshold as string | undefined) ?? config?.options?.thresholds?.fail ?? 100000,
-        ),
-        10,
-      );
-      const transferPassThreshold = parseInt(
-        String(
-          (opts.transferPassThreshold as string | undefined) ??
-            config?.options?.transferThresholds?.pass ??
-            DEFAULT_TRANSFER_THRESHOLDS.pass,
-        ),
-        10,
-      );
-      const transferFailThreshold = parseInt(
-        String(
-          (opts.transferFailThreshold as string | undefined) ??
-            config?.options?.transferThresholds?.fail ??
-            DEFAULT_TRANSFER_THRESHOLDS.fail,
-        ),
-        10,
-      );
+        parseNumericFlag('--request-timeout', opts.requestTimeout, flagErrors) ??
+        config?.options?.requestTimeout;
+      const maxLinksToTest =
+        parseNumericFlag('--max-links', opts.maxLinks, flagErrors) ??
+        config?.options?.maxLinksToTest ??
+        50;
+      const passThreshold =
+        parseNumericFlag('--pass-threshold', opts.passThreshold, flagErrors) ??
+        config?.options?.thresholds?.pass ??
+        50000;
+      const failThreshold =
+        parseNumericFlag('--fail-threshold', opts.failThreshold, flagErrors) ??
+        config?.options?.thresholds?.fail ??
+        100000;
+      const transferPassThreshold =
+        parseNumericFlag('--transfer-pass-threshold', opts.transferPassThreshold, flagErrors) ??
+        config?.options?.transferThresholds?.pass ??
+        DEFAULT_TRANSFER_THRESHOLDS.pass;
+      const transferFailThreshold =
+        parseNumericFlag('--transfer-fail-threshold', opts.transferFailThreshold, flagErrors) ??
+        config?.options?.transferThresholds?.fail ??
+        DEFAULT_TRANSFER_THRESHOLDS.fail;
 
       const quiet = !!opts.quiet;
 
@@ -314,13 +319,11 @@ export function registerCheckCommand(program: Command): void {
       }
 
       const coveragePassThreshold =
-        opts.coveragePassThreshold != null
-          ? parseInt(String(opts.coveragePassThreshold), 10)
-          : (config?.options?.coveragePassThreshold ?? undefined);
+        parseNumericFlag('--coverage-pass-threshold', opts.coveragePassThreshold, flagErrors) ??
+        config?.options?.coveragePassThreshold;
       const coverageWarnThreshold =
-        opts.coverageWarnThreshold != null
-          ? parseInt(String(opts.coverageWarnThreshold), 10)
-          : (config?.options?.coverageWarnThreshold ?? undefined);
+        parseNumericFlag('--coverage-warn-threshold', opts.coverageWarnThreshold, flagErrors) ??
+        config?.options?.coverageWarnThreshold;
 
       const coverageExclusions =
         opts.coverageExclusions != null
@@ -331,26 +334,21 @@ export function registerCheckCommand(program: Command): void {
           : (config?.options?.coverageExclusions ?? undefined);
 
       const parityPassThreshold =
-        opts.parityPassThreshold != null
-          ? parseInt(String(opts.parityPassThreshold), 10)
-          : (config?.options?.parityPassThreshold ?? undefined);
+        parseNumericFlag('--parity-pass-threshold', opts.parityPassThreshold, flagErrors) ??
+        config?.options?.parityPassThreshold;
       const parityWarnThreshold =
-        opts.parityWarnThreshold != null
-          ? parseInt(String(opts.parityWarnThreshold), 10)
-          : (config?.options?.parityWarnThreshold ?? undefined);
+        parseNumericFlag('--parity-warn-threshold', opts.parityWarnThreshold, flagErrors) ??
+        config?.options?.parityWarnThreshold;
 
       const bulkTableRows =
-        opts.bulkTableRows != null
-          ? parseInt(String(opts.bulkTableRows), 10)
-          : (config?.options?.bulkTableRows ?? undefined);
+        parseNumericFlag('--bulk-table-rows', opts.bulkTableRows, flagErrors) ??
+        config?.options?.bulkTableRows;
       const bulkBlobChars =
-        opts.bulkBlobChars != null
-          ? parseInt(String(opts.bulkBlobChars), 10)
-          : (config?.options?.bulkBlobChars ?? undefined);
+        parseNumericFlag('--bulk-blob-chars', opts.bulkBlobChars, flagErrors) ??
+        config?.options?.bulkBlobChars;
       const bulkDominantShare =
-        opts.bulkDominantShare != null
-          ? parseInt(String(opts.bulkDominantShare), 10)
-          : (config?.options?.bulkDominantShare ?? undefined);
+        parseNumericFlag('--bulk-dominant-share', opts.bulkDominantShare, flagErrors) ??
+        config?.options?.bulkDominantShare;
 
       const parityExclusions =
         opts.parityExclusions != null
@@ -399,6 +397,14 @@ export function registerCheckCommand(program: Command): void {
             process.stderr.write(formatProgressEvent(event)),
         }),
       };
+
+      if (flagErrors.length > 0) {
+        for (const message of flagErrors) {
+          process.stderr.write(`Error: ${message}\n`);
+        }
+        process.exitCode = 1;
+        return;
+      }
 
       const validation = validateRunnerOptions(runnerOptions);
       if (!validation.valid) {
