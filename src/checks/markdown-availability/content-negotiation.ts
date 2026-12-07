@@ -53,7 +53,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
             headers: { Accept: 'text/markdown' },
           });
           const body = await response.text();
-          const contentType = response.headers.get('content-type') ?? '';
+          const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
 
           // Post-response: reject soft-404 error pages (#29).
           // Some servers return 200 with text/markdown for error pages

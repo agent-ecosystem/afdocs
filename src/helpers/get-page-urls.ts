@@ -243,7 +243,7 @@ async function walkAggregateLinksWithOriginals(
     try {
       const response = await ctx.http.fetch(aggUrl);
       if (!response.ok) continue;
-      const contentType = response.headers.get('content-type') ?? '';
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       if (!contentType.includes('text/')) continue;
       const content = await response.text();
       const trimmed = content.trimStart().toLowerCase();
@@ -309,7 +309,7 @@ async function fetchLlmsTxtUrls(
     try {
       const response = await ctx.http.fetch(url);
       if (!response.ok) continue;
-      const contentType = response.headers.get('content-type') ?? '';
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       if (!contentType.includes('text/')) continue;
       const content = await response.text();
       const trimmed = content.trimStart().toLowerCase();

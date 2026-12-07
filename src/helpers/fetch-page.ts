@@ -14,7 +14,7 @@ export async function fetchPage(ctx: CheckContext, url: string): Promise<Fetched
   const { text: body, bytes } = response.body
     ? await response.body()
     : await response.text().then((text) => ({ text, bytes: Buffer.byteLength(text, 'utf8') }));
-  const contentType = response.headers.get('content-type') ?? '';
+  const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
   const isMarkdownType =
     contentType.includes('text/markdown') || contentType.includes('text/plain');
   const isHtml = !isMarkdownType && (contentType.includes('text/html') || looksLikeHtml(body));
