@@ -11,7 +11,7 @@ import {
   resolveLocaleVariant,
   sameLanguageVariants,
 } from './locale-codes.js';
-import type { CheckContext, DiscoveredFile, UrlPathPattern } from '../types.js';
+import type { CheckContext, DiscoveredFile, SamplingStrategy, UrlPathPattern } from '../types.js';
 
 /**
  * Extract `<loc>` URLs from a sitemap XML string.
@@ -1274,6 +1274,37 @@ export interface SampledPages {
 }
 
 /**
+ * Order URLs so the first `max` are the sample and the rest follow as backfill.
+ *
+ * - `random`: Fisher-Yates shuffle.
+ * - any other strategy: sort lexicographically, then put evenly spaced URLs
+ *   first and the unpicked URLs after them in sorted order, so the sample and
+ *   the backfill are the same on every run with the same URL set.
+ */
+export function orderForSampling(
+  urls: string[],
+  max: number,
+  strategy: SamplingStrategy,
+): string[] {
+  if (strategy === 'random') {
+    const ordered = [...urls];
+    for (let i = ordered.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
+    }
+    return ordered;
+  }
+  const sorted = [...urls].sort();
+  const stride = sorted.length / max;
+  const pickedIdx = new Set<number>();
+  for (let i = 0; i < max; i++) pickedIdx.add(Math.floor(i * stride));
+  return [
+    ...sorted.filter((_, i) => pickedIdx.has(i)),
+    ...sorted.filter((_, i) => !pickedIdx.has(i)),
+  ];
+}
+
+/**
  * Discover page URLs and sample down to maxLinksToTest if needed.
  * Consolidates the discover+shuffle+sample pattern used by multiple checks.
  *
@@ -1346,28 +1377,7 @@ export async function discoverAndSamplePages(ctx: CheckContext): Promise<Sampled
 
   // Order the candidates: the first maxLinksToTest are the sample, the rest
   // are backfill for sampled URLs that turn out not to exist (issue #112).
-  let ordered = discovery.urls;
-  if (sampled) {
-    if (strategy === 'deterministic') {
-      // Sort lexicographically for a stable ordering, then pick evenly-spaced
-      // URLs. The unpicked URLs follow in sorted order so backfill is stable too.
-      const sorted = [...discovery.urls].sort();
-      const stride = sorted.length / max;
-      const pickedIdx = new Set<number>();
-      for (let i = 0; i < max; i++) pickedIdx.add(Math.floor(i * stride));
-      ordered = [
-        ...sorted.filter((_, i) => pickedIdx.has(i)),
-        ...sorted.filter((_, i) => !pickedIdx.has(i)),
-      ];
-    } else {
-      // "random" — Fisher-Yates shuffle
-      ordered = [...discovery.urls];
-      for (let i = ordered.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
-      }
-    }
-  }
+  const ordered = sampled ? orderForSampling(discovery.urls, max, strategy) : discovery.urls;
 
   const { urls, skipped, verified } = await takeExistingPages(
     ctx,

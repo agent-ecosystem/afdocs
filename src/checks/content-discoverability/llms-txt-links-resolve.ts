@@ -1,7 +1,11 @@
 import { registerCheck } from '../registry.js';
 import { LINK_RESOLVE_THRESHOLD } from '../../constants.js';
 import { extractMarkdownLinks } from './llms-txt-valid.js';
-import { filterByPathPrefix, getPathFilterBase } from '../../helpers/get-page-urls.js';
+import {
+  filterByPathPrefix,
+  getPathFilterBase,
+  orderForSampling,
+} from '../../helpers/get-page-urls.js';
 import { getLlmsTxtFilesForAnalysis } from '../../helpers/llms-txt.js';
 import type { CheckContext, CheckResult } from '../../types.js';
 
@@ -76,22 +80,22 @@ async function checkLlmsTxtLinksResolve(ctx: CheckContext): Promise<CheckResult>
   const totalSameOrigin = sameOriginLinks.length;
   const wasSampled = totalSameOrigin > ctx.options.maxLinksToTest;
   if (wasSampled) {
-    for (let i = sameToTest.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [sameToTest[i], sameToTest[j]] = [sameToTest[j], sameToTest[i]];
-    }
-    sameToTest = sameToTest.slice(0, ctx.options.maxLinksToTest);
+    sameToTest = orderForSampling(
+      sameToTest,
+      ctx.options.maxLinksToTest,
+      ctx.options.samplingStrategy,
+    ).slice(0, ctx.options.maxLinksToTest);
   }
 
   // Sample cross-origin links separately
   let crossToTest = crossOriginLinks;
   const totalCrossOrigin = crossOriginLinks.length;
   if (totalCrossOrigin > ctx.options.maxLinksToTest) {
-    for (let i = crossToTest.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [crossToTest[i], crossToTest[j]] = [crossToTest[j], crossToTest[i]];
-    }
-    crossToTest = crossToTest.slice(0, ctx.options.maxLinksToTest);
+    crossToTest = orderForSampling(
+      crossToTest,
+      ctx.options.maxLinksToTest,
+      ctx.options.samplingStrategy,
+    ).slice(0, ctx.options.maxLinksToTest);
   }
 
   // Check links with bounded concurrency
