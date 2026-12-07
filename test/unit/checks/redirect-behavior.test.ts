@@ -7,7 +7,11 @@ import '../../../src/checks/index.js';
 import type { DiscoveredFile } from '../../../src/types.js';
 import { mockSitemapNotFound } from '../../helpers/mock-sitemap-not-found.js';
 
-const server = setupServer();
+// Redirect targets the tests don't mock resolve to a plain page, so following
+// a chain doesn't reach the network. Handlers added by tests take precedence.
+const server = setupServer(
+  http.get('http://test.local/*', () => new HttpResponse('OK', { status: 200 })),
+);
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'bypass' });
@@ -311,5 +315,98 @@ describe('redirect-behavior', () => {
     const result = await check.run(makeCtx(llms('/docs/no-location')));
     const pages = result.details?.pageResults as Array<{ classification: string }>;
     expect(pages[0].classification).toBe('no-redirect');
+  });
+
+  describe('multi-hop chains (#180)', () => {
+    const redirect = (from: string, to: string) =>
+      http.get(
+        `http://test.local${from}`,
+        () => new HttpResponse(null, { status: 301, headers: { Location: to } }),
+      );
+
+    it('passes a same-host chain that ends on a page', async () => {
+      server.use(
+        redirect('/docs/chain-a', '/docs/chain-b'),
+        redirect('/docs/chain-b', '/docs/chain-c'),
+        http.get('http://test.local/docs/chain-c', () => new HttpResponse('OK', { status: 200 })),
+      );
+
+      const result = await check.run(makeCtx(llms('/docs/chain-a')));
+      expect(result.status).toBe('pass');
+      const pages = result.details?.pageResults as Array<Record<string, unknown>>;
+      expect(pages[0]).toMatchObject({
+        classification: 'same-host',
+        redirectTarget: 'http://test.local/docs/chain-c',
+        hops: 2,
+      });
+    });
+
+    it('warns when a later hop leaves the host', async () => {
+      server.use(
+        redirect('/docs/later-cross', '/docs/later-cross-2'),
+        redirect('/docs/later-cross-2', 'http://other-host.local/docs/page'),
+      );
+
+      const result = await check.run(makeCtx(llms('/docs/later-cross')));
+      expect(result.status).toBe('warn');
+      expect(result.details?.crossHostCount).toBe(1);
+    });
+
+    it('fails when the chain ends on a JavaScript redirect', async () => {
+      server.use(
+        redirect('/docs/to-js', '/docs/js-landing'),
+        http.get(
+          'http://test.local/docs/js-landing',
+          () =>
+            new HttpResponse('<script>window.location = "/elsewhere";</script>', {
+              status: 200,
+              headers: { 'Content-Type': 'text/html' },
+            }),
+        ),
+      );
+
+      const result = await check.run(makeCtx(llms('/docs/to-js')));
+      expect(result.status).toBe('fail');
+      expect(result.details?.jsRedirectCount).toBe(1);
+    });
+
+    it('does not pass a redirect loop', async () => {
+      server.use(redirect('/docs/loop', '/docs/loop.md'), redirect('/docs/loop.md', '/docs/loop'));
+
+      const result = await check.run(makeCtx(llms('/docs/loop')));
+      expect(result.status).toBe('fail');
+      expect(result.details?.fetchErrors).toBe(1);
+      const pages = result.details?.pageResults as Array<{ error?: string }>;
+      expect(pages[0].error).toContain('Redirect loop');
+    });
+
+    it('stops after the redirect limit', async () => {
+      server.use(
+        http.get('http://test.local/docs/endless/:n', ({ params }) => {
+          const n = Number(params.n);
+          return new HttpResponse(null, {
+            status: 302,
+            headers: { Location: `/docs/endless/${n + 1}` },
+          });
+        }),
+      );
+
+      const result = await check.run(makeCtx(llms('/docs/endless/0')));
+      expect(result.details?.fetchErrors).toBe(1);
+      const pages = result.details?.pageResults as Array<{ error?: string; hops?: number }>;
+      expect(pages[0].error).toContain('More than 20 redirects');
+      expect(pages[0].hops).toBe(21);
+    });
+
+    it('keeps the first-hop result when a later hop fails to fetch', async () => {
+      server.use(
+        redirect('/docs/to-broken', '/docs/broken-target'),
+        http.get('http://test.local/docs/broken-target', () => HttpResponse.error()),
+      );
+
+      const result = await check.run(makeCtx(llms('/docs/to-broken')));
+      expect(result.status).toBe('pass');
+      expect(result.details?.sameHostCount).toBe(1);
+    });
   });
 });
