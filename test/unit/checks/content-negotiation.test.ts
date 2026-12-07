@@ -263,6 +263,27 @@ describe('content-negotiation', () => {
     expect(result.message).toContain('rate-limited (HTTP 429)');
   });
 
+  it('does not count or cache a markdown body served with an error status (#179)', async () => {
+    server.use(
+      http.get(
+        'http://test.local/docs/page',
+        () =>
+          new HttpResponse('# Internal error\n\nSomething went wrong on our side.', {
+            status: 500,
+            headers: { 'Content-Type': 'text/markdown' },
+          }),
+      ),
+    );
+
+    const content = `# Docs\n> Summary\n## Links\n- [Page](http://test.local/docs/page): A page\n`;
+    const ctx = makeCtx(content);
+    const result = await check.run(ctx);
+    expect(result.status).toBe('fail');
+    expect(result.details?.markdownWithCorrectType).toBe(0);
+    expect(result.details?.htmlOnly).toBe(1);
+    expect(ctx.pageCache.has('http://test.local/docs/page')).toBe(false);
+  });
+
   it('includes "sampled" in message when results are sampled', async () => {
     const links = Array.from(
       { length: 5 },
