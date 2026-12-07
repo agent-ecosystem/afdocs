@@ -22,5 +22,13 @@ export function htmlToMarkdown(html: string): string {
   }
   const turndown = new TurndownService();
   turndown.use(tables);
+  // node-html-parser keeps <noscript> and <pre> contents as raw text, so the
+  // loop above never sees a rowless table inside them, but turndown parses
+  // that text as elements. Rules added later take precedence, so this one
+  // handles any rowless table before the GFM plugin can throw on it.
+  turndown.addRule('rowlessTable', {
+    filter: (node) => node.nodeName === 'TABLE' && !node.querySelector('tr'),
+    replacement: (content) => (content.trim() === '' ? '' : `\n\n${content.trim()}\n\n`),
+  });
   return turndown.turndown(root.toString());
 }
