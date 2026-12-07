@@ -110,7 +110,7 @@ async function checkLlmsTxtLinksMarkdown(ctx: CheckContext): Promise<CheckResult
               method: 'HEAD',
               headers: { Accept: 'text/markdown' },
             });
-            const contentType = response.headers.get('content-type') ?? '';
+            const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
             if (contentType.includes('text/markdown')) {
               return {
                 url,

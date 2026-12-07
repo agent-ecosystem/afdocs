@@ -134,7 +134,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
           try {
             const response = await ctx.http.fetch(mdUrl);
             const body = await response.text();
-            const contentType = response.headers.get('content-type') ?? '';
+            const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
             const isMarkdownType = contentType.includes('text/markdown');
             const isMarkdownBody = looksLikeMarkdown(body);
             const supported = response.ok && (isMarkdownType || isMarkdownBody);

@@ -88,7 +88,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
             return { url: htmlUrl, found: false, error: `HTTP ${response.status}` };
           }
 
-          const contentType = response.headers.get('content-type') ?? '';
+          const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
           const text = await response.text();
           const isHtml = contentType.includes('text/html') || text.trimStart().startsWith('<');
 

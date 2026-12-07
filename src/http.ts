@@ -379,7 +379,7 @@ export function createHttpClient(options: RateLimitedHttpClientOptions): HttpCli
           const eager = eagerBody;
 
           if (originPattern && options.targetOrigin) {
-            const ct = response.headers.get('content-type') ?? '';
+            const ct = (response.headers.get('content-type') ?? '').toLowerCase();
             if (/text|xml|json|markdown/.test(ct)) {
               const { text, bytes } = eager ?? (await readBody());
               originPattern.lastIndex = 0;

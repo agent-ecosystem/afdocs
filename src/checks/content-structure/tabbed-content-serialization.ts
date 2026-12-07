@@ -41,7 +41,7 @@ async function tryMdFallback(ctx: CheckContext, pageUrl: string): Promise<string
     try {
       const response = await ctx.http.fetch(mdUrl);
       if (!response.ok) continue;
-      const contentType = response.headers.get('content-type') ?? '';
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       if (!contentType.includes('text/markdown') && !contentType.includes('text/plain')) continue;
       const body = await response.text();
       // Sanity check: must have some content and not be HTML

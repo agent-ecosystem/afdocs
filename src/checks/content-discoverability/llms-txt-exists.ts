@@ -31,7 +31,7 @@ async function checkLlmsTxtExists(ctx: CheckContext): Promise<CheckResult> {
   for (const url of candidates) {
     try {
       const response = await ctx.http.fetch(url);
-      const contentType = response.headers.get('content-type') ?? '';
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       const isText = contentType.includes('text/');
 
       checkedUrls.push({
@@ -97,7 +97,7 @@ async function checkLlmsTxtExists(ctx: CheckContext): Promise<CheckResult> {
       const fallbackUrl = `${redirectedOrigin}/llms.txt`;
       try {
         const response = await ctx.http.fetch(fallbackUrl);
-        const contentType = response.headers.get('content-type') ?? '';
+        const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
         const isText = contentType.includes('text/');
 
         checkedUrls.push({

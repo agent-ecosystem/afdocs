@@ -79,7 +79,7 @@ async function fetchMarkdown(
       headers: { Accept: 'text/markdown' },
     });
     if (response.ok) {
-      const contentType = response.headers.get('content-type') ?? '';
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
       if (contentType.includes('text/markdown')) {
         const text = await response.text();
         if (text.trim().length > 0) {

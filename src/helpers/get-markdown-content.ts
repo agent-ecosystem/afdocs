@@ -208,7 +208,7 @@ async function fetchLlmsTxtLinkedMarkdownUncached(ctx: CheckContext): Promise<Ma
             : await ctx.http.fetch(url, { headers: { Accept: 'text/markdown' } });
           if (!response.ok) return null;
           const body = await response.text();
-          const contentType = response.headers.get('content-type') ?? '';
+          const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
           const isMarkdown = contentType.includes('text/markdown') || looksLikeMarkdown(body);
           if (!isMarkdown || isSoft404Body(body)) return null;
           const linkHeader = response.headers.get('link');

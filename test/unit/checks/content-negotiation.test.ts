@@ -76,6 +76,25 @@ describe('content-negotiation', () => {
     expect(result.details?.negotiationRate).toBe(100);
   });
 
+  it('matches the Content-Type media type case-insensitively (#178)', async () => {
+    server.use(
+      http.get(
+        'http://test.local/docs/page1',
+        () =>
+          new HttpResponse('# Page 1\n\nContent here.', {
+            status: 200,
+            headers: { 'Content-Type': 'Text/Markdown; Charset=UTF-8' },
+          }),
+      ),
+    );
+
+    const content = `# Docs\n> Summary\n## Links\n- [Page 1](http://test.local/docs/page1): First\n`;
+    const result = await check.run(makeCtx(content));
+    expect(result.status).toBe('pass');
+    expect(result.details?.markdownWithCorrectType).toBe(1);
+    expect(result.details?.markdownWithWrongType).toBe(0);
+  });
+
   it.each([true, false])(
     'tests versioned pages instead of skipping them (negotiates: %j, #134)',
     async (negotiates) => {
