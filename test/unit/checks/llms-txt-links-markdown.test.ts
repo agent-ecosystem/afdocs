@@ -383,4 +383,48 @@ Just text, no links here.
     expect(requestLog).not.toContain('HEAD /docs/auth.md');
     expect(requestLog).not.toContain('GET /docs/auth.md');
   });
+
+  it('samples the same links on every run with deterministic sampling (#187)', async () => {
+    const links = Array.from(
+      { length: 30 },
+      (_, i) => `- [Page ${i}](http://test.local/det/page${String(i).padStart(2, '0')}): Page`,
+    ).join('\n');
+    const content = `# Test\n> Summary\n## Links\n${links}\n`;
+    let requested: string[] = [];
+    server.use(
+      http.head('http://test.local/det/:page', ({ params }) => {
+        requested.push(String(params.page));
+        return new HttpResponse(null, {
+          status: 200,
+          headers: { 'Content-Type': 'text/markdown' },
+        });
+      }),
+    );
+
+    const samples: string[][] = [];
+    for (let run = 0; run < 5; run++) {
+      requested = [];
+      const ctx = createContext('http://test.local', {
+        requestDelay: 0,
+        maxLinksToTest: 5,
+        samplingStrategy: 'deterministic',
+      });
+      ctx.previousResults.set('llms-txt-exists', {
+        id: 'llms-txt-exists',
+        category: 'content-discoverability',
+        status: 'pass',
+        message: 'Found',
+        details: {
+          discoveredFiles: [
+            { url: 'http://test.local/llms.txt', content, status: 200, redirected: false },
+          ] satisfies DiscoveredFile[],
+        },
+      });
+      await check.run(ctx);
+      samples.push([...requested].sort());
+    }
+
+    expect(samples[0]).toHaveLength(5);
+    for (const sample of samples) expect(sample).toEqual(samples[0]);
+  });
 });

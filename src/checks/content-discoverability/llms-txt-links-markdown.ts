@@ -1,6 +1,10 @@
 import { registerCheck } from '../registry.js';
 import { extractMarkdownLinks } from './llms-txt-valid.js';
-import { filterByPathPrefix, getPathFilterBase } from '../../helpers/get-page-urls.js';
+import {
+  filterByPathPrefix,
+  getPathFilterBase,
+  orderForSampling,
+} from '../../helpers/get-page-urls.js';
 import { getLlmsTxtFilesForAnalysis } from '../../helpers/llms-txt.js';
 import { toMdUrls } from '../../helpers/to-md-urls.js';
 import { looksLikeMarkdown } from '../../helpers/detect-markdown.js';
@@ -84,11 +88,11 @@ async function checkLlmsTxtLinksMarkdown(ctx: CheckContext): Promise<CheckResult
   let sameToTest = sameOriginLinks;
   const wasSampled = sameOriginLinks.length > ctx.options.maxLinksToTest;
   if (wasSampled) {
-    for (let i = sameToTest.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [sameToTest[i], sameToTest[j]] = [sameToTest[j], sameToTest[i]];
-    }
-    sameToTest = sameToTest.slice(0, ctx.options.maxLinksToTest);
+    sameToTest = orderForSampling(
+      sameToTest,
+      ctx.options.maxLinksToTest,
+      ctx.options.samplingStrategy,
+    ).slice(0, ctx.options.maxLinksToTest);
   }
 
   async function checkMarkdown(urls: string[]): Promise<LinkMarkdownResult[]> {
