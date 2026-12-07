@@ -84,4 +84,16 @@ describe('htmlToMarkdown', () => {
     expect(md).toContain('After.');
     expect(md).not.toContain('<table');
   });
+
+  it.each(['noscript', 'pre'])(
+    'does not crash on a rowless table inside <%s> (#188)',
+    (tag) => {
+      // node-html-parser keeps these elements' contents as raw text, so the
+      // skeleton pass misses the table, but turndown parses it as an element.
+      const html = `<p>Before.</p><${tag}><table><caption>Note</caption></table></${tag}><p>After.</p>`;
+      const md = htmlToMarkdown(html);
+      expect(md).toContain('Before.');
+      expect(md).toContain('After.');
+    },
+  );
 });
