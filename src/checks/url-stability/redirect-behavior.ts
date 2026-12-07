@@ -1,13 +1,15 @@
 import { registerCheck } from '../registry.js';
 import { discoverAndSamplePages } from '../../helpers/get-page-urls.js';
 import { isCrossHostRedirect } from '../../helpers/to-md-urls.js';
-import type { CheckContext, CheckResult } from '../../types.js';
+import type { CheckContext, CheckResult, HttpResponse } from '../../types.js';
 
 interface RedirectResult {
   url: string;
   status: number | null;
   classification: 'no-redirect' | 'same-host' | 'cross-host' | 'js-redirect' | 'fetch-error';
   redirectTarget?: string;
+  /** Number of HTTP redirect hops followed before the chain ended. */
+  hops?: number;
   error?: string;
 }
 
@@ -16,6 +18,20 @@ const JS_REDIRECT_PATTERNS =
 
 /** Strip <pre> and <code> block contents so code examples don't trigger false positives. */
 const CODE_BLOCK_RE = /<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi;
+
+/** Same limit as fetch's own redirect following (WHATWG fetch, undici). */
+const MAX_REDIRECT_HOPS = 20;
+
+async function hasJsRedirect(response: HttpResponse): Promise<boolean> {
+  try {
+    const body = await response.text();
+    const sample = body.slice(0, 10_000).replace(CODE_BLOCK_RE, '');
+    return JS_REDIRECT_PATTERNS.test(sample);
+  } catch {
+    // ignore body read errors
+    return false;
+  }
+}
 
 async function check(ctx: CheckContext): Promise<CheckResult> {
   const id = 'redirect-behavior';
@@ -38,14 +54,8 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
           // Not a redirect
           if (status < 300 || status >= 400) {
             // Check for JS-based redirects in the body
-            try {
-              const body = await response.text();
-              const sample = body.slice(0, 10_000).replace(CODE_BLOCK_RE, '');
-              if (JS_REDIRECT_PATTERNS.test(sample)) {
-                return { url, status, classification: 'js-redirect' };
-              }
-            } catch {
-              // ignore body read errors
+            if (await hasJsRedirect(response)) {
+              return { url, status, classification: 'js-redirect' };
             }
             return { url, status, classification: 'no-redirect' };
           }
@@ -61,7 +71,53 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
           if (isCrossHostRedirect(url, resolvedTarget)) {
             return { url, status, classification: 'cross-host', redirectTarget: resolvedTarget };
           }
-          return { url, status, classification: 'same-host', redirectTarget: resolvedTarget };
+
+          // Follow the rest of a same-host chain: a later hop can leave the
+          // host, loop back on itself, or land on a JavaScript redirect.
+          const seen = new Set([url, resolvedTarget]);
+          let target = resolvedTarget;
+          for (let hops = 1; ; hops++) {
+            let next: HttpResponse;
+            try {
+              next = await ctx.http.fetch(target, { redirect: 'manual' });
+            } catch {
+              // The first hop was classified; a failed later hop is not a
+              // redirect finding.
+              return { url, status, classification: 'same-host', redirectTarget: target, hops };
+            }
+            const nextLocation =
+              next.status >= 300 && next.status < 400 ? next.headers.get('location') : null;
+            if (!nextLocation) {
+              const classification = (await hasJsRedirect(next)) ? 'js-redirect' : 'same-host';
+              return { url, status, classification, redirectTarget: target, hops };
+            }
+            const nextTarget = new URL(nextLocation, target).toString();
+            if (isCrossHostRedirect(url, nextTarget)) {
+              return {
+                url,
+                status,
+                classification: 'cross-host',
+                redirectTarget: nextTarget,
+                hops: hops + 1,
+              };
+            }
+            if (seen.has(nextTarget) || hops + 1 > MAX_REDIRECT_HOPS) {
+              // No fetch, agent or otherwise, reaches content at the end of
+              // this chain.
+              return {
+                url,
+                status: null,
+                classification: 'fetch-error',
+                redirectTarget: nextTarget,
+                hops: hops + 1,
+                error: seen.has(nextTarget)
+                  ? `Redirect loop: ${nextTarget} was already visited`
+                  : `More than ${MAX_REDIRECT_HOPS} redirects`,
+              };
+            }
+            seen.add(nextTarget);
+            target = nextTarget;
+          }
         } catch (err) {
           return {
             url,
