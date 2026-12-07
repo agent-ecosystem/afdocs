@@ -52,8 +52,15 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
           const response = await ctx.http.fetch(fetchUrl, {
             headers: { Accept: 'text/markdown' },
           });
-          const body = await response.text();
           const contentType = response.headers.get('content-type') ?? '';
+
+          // An error response is not a negotiated page, even when its body is
+          // markdown; markdown-url-support applies the same rule to .md URLs.
+          if (!response.ok) {
+            return { url, testedUrl, classification: 'html', contentType, status: response.status };
+          }
+
+          const body = await response.text();
 
           // Post-response: reject soft-404 error pages (#29).
           // Some servers return 200 with text/markdown for error pages
