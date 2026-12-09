@@ -135,17 +135,22 @@ export function createHttpClient(options: RateLimitedHttpClientOptions): HttpCli
       ? new RegExp(escapeRegExp(options.canonicalOrigin) + '(?=[/?#\\s"\'\\]),<>]|$)', 'g')
       : null;
 
+  // Takes a slot and a start time before yielding. Checking and then sleeping without
+  // reserving let every caller waiting at the same moment through together, so a batch
+  // started with Promise.all ignored maxConcurrency and requestDelay.
   async function waitForSlot(): Promise<void> {
     // Wait for concurrency slot
     while (activeRequests >= options.maxConcurrency) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    activeRequests++;
 
-    // Enforce delay between requests
-    const now = Date.now();
-    const elapsed = now - lastRequestTime;
-    if (elapsed < options.requestDelay) {
-      await new Promise((resolve) => setTimeout(resolve, options.requestDelay - elapsed));
+    // Enforce delay between requests: each start is at least requestDelay after the last
+    const start = Math.max(Date.now(), lastRequestTime + options.requestDelay);
+    lastRequestTime = start;
+    const wait = start - Date.now();
+    if (wait > 0) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
 
@@ -160,8 +165,6 @@ export function createHttpClient(options: RateLimitedHttpClientOptions): HttpCli
 
       while (true) {
         await waitForSlot();
-        activeRequests++;
-        lastRequestTime = Date.now();
 
         try {
           const controller = new AbortController();
