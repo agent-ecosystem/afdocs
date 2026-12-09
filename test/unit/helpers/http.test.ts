@@ -91,6 +91,54 @@ describe('createHttpClient', () => {
     expect(callCount).toBe(1);
   });
 
+  describe('request limits with callers that start together', () => {
+    it('keeps at most maxConcurrency requests in flight', async () => {
+      let inFlight = 0;
+      let maxInFlight = 0;
+      globalThis.fetch = vi.fn(async () => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        inFlight--;
+        return makeResponse(200);
+      });
+
+      const client = createHttpClient({ requestDelay: 0, requestTimeout: 5000, maxConcurrency: 3 });
+      const all = Promise.all(
+        Array.from({ length: 10 }, (_, i) => client.fetch(`http://example.com/${i}`)),
+      );
+      await vi.advanceTimersByTimeAsync(2000);
+
+      const responses = await all;
+      expect(responses).toHaveLength(10);
+      expect(maxInFlight).toBe(3);
+    });
+
+    it('starts each request at least requestDelay after the previous one', async () => {
+      const starts: number[] = [];
+      globalThis.fetch = vi.fn(async () => {
+        starts.push(Date.now());
+        return makeResponse(200);
+      });
+
+      const client = createHttpClient({
+        requestDelay: 200,
+        requestTimeout: 5000,
+        maxConcurrency: 10,
+      });
+      const all = Promise.all(
+        Array.from({ length: 5 }, (_, i) => client.fetch(`http://example.com/${i}`)),
+      );
+      await vi.advanceTimersByTimeAsync(2000);
+      await all;
+
+      expect(starts).toHaveLength(5);
+      for (let i = 1; i < starts.length; i++) {
+        expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(200);
+      }
+    });
+  });
+
   describe('origin rewriting', () => {
     function makeTextResponse(
       body: string,
