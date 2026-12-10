@@ -173,7 +173,9 @@ const DETAIL_FORMATTERS: Record<string, DetailFormatter> = {
         const status = p.classification === 'markdown-with-wrong-type' ? 'warn' : 'fail';
         const urlIsMd = /\.mdx?$/i.test(new URL(p.url).pathname);
         let label: string;
-        if (p.classification === 'markdown-with-wrong-type') {
+        if (p.error) {
+          label = `request failed: ${p.error as string}`;
+        } else if (p.classification === 'markdown-with-wrong-type') {
           const ct = (p.contentType as string) || 'unknown';
           label = `returns markdown but content-type is ${ct}`;
         } else if (urlIsMd) {

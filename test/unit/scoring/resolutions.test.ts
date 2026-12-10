@@ -63,6 +63,20 @@ describe('resolutions', () => {
     expect(text).toContain('8 of 50');
   });
 
+  describe('content-negotiation', () => {
+    it('says the server ignores the header when pages came back as HTML', () => {
+      const text = getResolution(r('content-negotiation', 'fail', { bodyErrors: 0 }));
+      expect(text).toContain('ignores Accept: text/markdown');
+    });
+
+    it('points at Content-Encoding when responses could not be decoded', () => {
+      const text = getResolution(r('content-negotiation', 'fail', { bodyErrors: 3 }));
+      expect(text).toContain('3 response(s)');
+      expect(text).toContain('Content-Encoding');
+      expect(text).not.toContain('ignores Accept');
+    });
+  });
+
   describe('single-fetch-completeness', () => {
     it('names the fragile-declaration reasons for warn', () => {
       const text = getResolution(
