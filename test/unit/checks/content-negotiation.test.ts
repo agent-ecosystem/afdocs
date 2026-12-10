@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -247,6 +249,62 @@ describe('content-negotiation', () => {
     expect(pageResults[0].error).toBeDefined();
     expect(result.details?.fetchErrors).toBe(1);
     expect(result.message).toContain('failed to fetch');
+  });
+
+  it('reports a body that does not decode per Content-Encoding as unreadable, not HTML', async () => {
+    // A real server: the mismatch is only visible to undici's decoder, which
+    // msw bypasses. The body is plain text but the header claims brotli.
+    const site = createServer((req, res) => {
+      if (req.url === '/docs/page') {
+        res.writeHead(200, {
+          'content-type': 'text/markdown; charset=utf-8',
+          'content-encoding': 'br',
+        });
+        res.end('# Page\n\nPlain markdown, not brotli.\n');
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
+    try {
+      const ctx = createContext(origin, { requestDelay: 0 });
+      const discovered: DiscoveredFile[] = [
+        {
+          url: `${origin}/llms.txt`,
+          content: `# Docs\n> Summary\n## Links\n- [Page](${origin}/docs/page): A page\n`,
+          status: 200,
+          redirected: false,
+        },
+      ];
+      ctx.previousResults.set('llms-txt-exists', {
+        id: 'llms-txt-exists',
+        category: 'content-discoverability',
+        status: 'pass',
+        message: 'Found',
+        details: { discoveredFiles: discovered },
+      });
+
+      const result = await check.run(ctx);
+      expect(result.status).toBe('fail');
+      expect(result.message).not.toContain('ignores Accept');
+      expect(result.message).toContain('1 with an unreadable body');
+      expect(result.details?.bodyErrors).toBe(1);
+      const [page] = result.details?.pageResults as Array<{
+        status: number;
+        contentType: string;
+        bodyError?: boolean;
+        error?: string;
+      }>;
+      expect(page.status).toBe(200);
+      expect(page.contentType).toContain('text/markdown');
+      expect(page.bodyError).toBe(true);
+      expect(page.error).toContain('Content-Encoding: br');
+      expect(page.error).toContain('Decompression failed');
+    } finally {
+      await new Promise<void>((resolve) => site.close(() => resolve()));
+    }
   });
 
   it('reports rate-limited results (HTTP 429)', async () => {

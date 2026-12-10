@@ -17,6 +17,20 @@ interface PageResult {
   contentType: string;
   status: number;
   error?: string;
+  /** True when the response arrived but its body could not be read or decoded. */
+  bodyError?: boolean;
+}
+
+/**
+ * Describe a fetch error, including its cause. undici reports a body that does
+ * not decode per its Content-Encoding as a bare "terminated" whose cause says
+ * "Decompression failed"; without the cause the error is unexplained.
+ */
+function describeError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  const cause = err instanceof Error ? err.cause : undefined;
+  const causeMessage = cause instanceof Error ? cause.message : undefined;
+  return causeMessage && causeMessage !== message ? `${message} (${causeMessage})` : message;
 }
 
 async function check(ctx: CheckContext): Promise<CheckResult> {
@@ -52,8 +66,29 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
           const response = await ctx.http.fetch(fetchUrl, {
             headers: { Accept: 'text/markdown' },
           });
-          const body = await response.text();
           const contentType = response.headers.get('content-type') ?? '';
+          let body: string;
+          try {
+            body = await response.text();
+          } catch (err) {
+            // The server answered, but the body could not be read: for example
+            // a Content-Encoding header that does not match the body. Agents
+            // fail on these responses too, so the page still counts against
+            // the check, but it is reported as an unreadable response rather
+            // than as HTML.
+            const encoding = response.headers.get('content-encoding');
+            return {
+              url,
+              testedUrl,
+              classification: 'html',
+              contentType,
+              status: response.status,
+              bodyError: true,
+              error:
+                `Response body could not be read${encoding ? ` (Content-Encoding: ${encoding})` : ''}: ` +
+                describeError(err),
+            };
+          }
 
           // Post-response: reject soft-404 error pages (#29).
           // Some servers return 200 with text/markdown for error pages
@@ -107,7 +142,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
             classification: 'html',
             contentType: '',
             status: 0,
-            error: err instanceof Error ? err.message : String(err),
+            error: describeError(err),
           };
         }
       }),
@@ -131,11 +166,13 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
       ? Math.round((markdownWithCorrectType / testedResults.length) * 100)
       : 0;
   const fetchErrors = testedResults.filter((r) => r.error).length;
+  const bodyErrors = testedResults.filter((r) => r.bodyError).length;
   const rateLimited = testedResults.filter((r) => r.status === 429).length;
 
   const pageLabel = wasSampled ? 'sampled pages' : 'pages';
   const suffix =
     (fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : '') +
+    (bodyErrors > 0 ? ` (${bodyErrors} with an unreadable body)` : '') +
     (rateLimited > 0 ? `; ${rateLimited} rate-limited (HTTP 429)` : '') +
     (softErrorCount > 0 ? `; ${softErrorCount} returned error pages` : '') +
     (normalizedCount > 0 ? `; ${normalizedCount} .md URLs normalized` : '');
@@ -152,6 +189,7 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
     htmlOnly,
     negotiationRate,
     fetchErrors,
+    bodyErrors,
     rateLimited,
     pageResults: results,
     discoveryWarnings: warnings,
@@ -177,11 +215,16 @@ async function check(ctx: CheckContext): Promise<CheckResult> {
     };
   }
 
+  // Only say the server ignores the header when at least one page actually
+  // came back as HTML; if every request errored, nothing was observed.
+  const allErrored = testedResults.length > 0 && fetchErrors === testedResults.length;
   return {
     id,
     category,
     status: 'fail',
-    message: `Server ignores Accept: text/markdown header (0/${testedResults.length} ${pageLabel} return markdown)${suffix}`,
+    message: allErrored
+      ? `No readable response to Accept: text/markdown (0/${testedResults.length} ${pageLabel} return markdown)${suffix}`
+      : `Server ignores Accept: text/markdown header (0/${testedResults.length} ${pageLabel} return markdown)${suffix}`,
     details,
   };
 }

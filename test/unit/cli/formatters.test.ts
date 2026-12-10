@@ -1577,6 +1577,35 @@ describe('formatText verbose null-guard branches', () => {
     expect(output).toContain('Issues');
   });
 
+  it('labels content-negotiation request errors as failures, not HTML', () => {
+    const report = makeReport({
+      results: [
+        {
+          id: 'content-negotiation',
+          category: 'markdown-availability',
+          status: 'fail',
+          message: 'No readable response',
+          details: {
+            pageResults: [
+              {
+                url: 'https://example.com/broken',
+                classification: 'html',
+                contentType: 'text/markdown',
+                status: 200,
+                bodyError: true,
+                error: 'Response body could not be read (Content-Encoding: br): terminated',
+              },
+            ],
+          },
+        },
+      ],
+      summary: { total: 1, pass: 0, warn: 0, fail: 1, skip: 0, error: 0 },
+    });
+    const output = formatText(report, { verbose: true });
+    expect(output).toContain('request failed: Response body could not be read');
+    expect(output).not.toContain('ignores Accept header');
+  });
+
   it('returns empty when content-negotiation has no pageResults', () => {
     const report = makeReport({
       results: [

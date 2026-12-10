@@ -126,10 +126,23 @@ const RESOLUTION_TEMPLATES: Record<string, ResolutionTemplate> = {
       'Your server returns markdown content for Accept: text/markdown ' +
       'requests but with an incorrect Content-Type header. Set the response ' +
       'Content-Type to text/markdown for proper agent handling.',
-    fail: () =>
-      'Your server ignores Accept: text/markdown and returns HTML. Some ' +
-      'agents (Claude Code, Cursor, OpenCode) request markdown this way. ' +
-      'Configure your server to honor content negotiation.',
+    fail: (d) => {
+      const bodyErrors = (d.bodyErrors as number) ?? 0;
+      if (bodyErrors > 0) {
+        return (
+          `${bodyErrors} response(s) to Accept: text/markdown could not be decoded. ` +
+          'Check that the Content-Encoding header matches the body: a proxy or ' +
+          'middleware that copies Content-Encoding from an upstream response it ' +
+          'has already decoded sends an uncompressed body labeled as compressed, ' +
+          'which agents fail to read.'
+        );
+      }
+      return (
+        'Your server ignores Accept: text/markdown and returns HTML. Some ' +
+        'agents (Claude Code, Cursor, OpenCode) request markdown this way. ' +
+        'Configure your server to honor content negotiation.'
+      );
+    },
   },
 
   'rendering-strategy': {
